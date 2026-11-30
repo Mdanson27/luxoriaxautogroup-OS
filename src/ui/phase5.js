@@ -18,7 +18,7 @@
  groups.find(x=>x[0]==='Finance & business documents')[2].splice(1,0,['ledger','wallet','Accounting ledger']);
  groups.find(x=>x[0]==='Enterprise operations')[2].push(['notifications','bell','Notifications']);
  const prevTitle=title; title=k=>({ledger:'Accounting ledger',notifications:'Notifications',schedule:'Bookings & dispatch'}[k]||prevTitle(k));
- const prevGo=go; go=k=>prevGo(k==='schedule'?'bookings':k);
+ const prevGo=go; go=k=>{if(mode==='demo')addCatalogueModels();return prevGo(k==='schedule'?'bookings':k)};
  const prevCell=cell; cell=(k,r,c)=>c==='assignee'?e(r.assignee?display('staff',r.assignee):'Department only'):prevCell(k,r,c);
  const prevValidate=validate;
  validate=(k,r)=>{
@@ -63,14 +63,17 @@
  const prevActions=actions;
  actions=(k,r)=>{let a=prevActions(k,r);if(['payments','expenses'].includes(k))a=a.replace(btn('Edit','edit',r.id),'');return a};
  function matchVehicle(v){return officialFleet.find(c=>c.slug===v.catalogueSlug||c.name.toLowerCase()===String(v.name||'').toLowerCase())}
- function catalogueImport(){
-   if(blocked&&mode==='cloud')return alert('Refresh before editing.');
-   if(mode==='cloud'&&!confirm('Import catalogue models as pending verification? No registrations or live availability will be assumed.'))return;
+ function addCatalogueModels(){
    for(const c of officialFleet){
       const existing=db.fleet.find(v=>matchVehicle(v)?.slug===c.slug);
       if(existing){existing.catalogueSlug=c.slug;continue}
       db.fleet.push({id:id('V'),name:c.name,plate:'',status:'Pending verification',rate:c.startingPrice,service:'',catalogueSlug:c.slug});
    }
+ }
+ function catalogueImport(){
+   if(blocked&&mode==='cloud')return alert('Refresh before editing.');
+   if(mode==='cloud'&&!confirm('Import catalogue models as pending verification? No registrations or live availability will be assumed.'))return;
+   addCatalogueModels();
    save('Official fleet catalogue imported; new vehicles pending verification');
  }
  cardsFleet=rows=>rows.length?'<div class="fleetgrid">'+rows.map(r=>{
@@ -78,6 +81,9 @@
     return '<article class="vehicle"><div class="vehicleart official-vehicle">'+(c?'<img loading="lazy" decoding="async" src="'+e(c.localImage)+'" data-official-image="'+e(c.imageSource)+'" alt="'+e(c.name)+'">':'<span>Photo not supplied</span>')+'</div><div class="vehiclebody">'+badge(r.status)+'<h2>'+e(r.name)+'</h2><p>'+e(r.plate||'Registration not verified')+'</p>'+(c?'<p>'+e(c.category)+' · '+c.passengers+' passengers</p><p>'+e(c.features.join(' · '))+'</p><p>'+e(c.description)+'</p><p class="money-val"><b>'+money(c.startingPrice)+'</b> · published town service from</p>':'')+'<p>Next service: '+e(r.service||'Not recorded')+'</p><div class="actions">'+actions('fleet',r)+'</div></div></article>'
  }).join('')+'</div>':'<p>No registered vehicles.</p>';
  document.addEventListener('error',ev=>{const img=ev.target;if(img instanceof HTMLImageElement&&img.dataset.officialImage){const source=img.dataset.officialImage;delete img.dataset.officialImage;img.src=source;img.addEventListener('error',()=>{img.replaceWith(document.createTextNode('Official photo unavailable'))},{once:true})}},true);
+ // Initial demo only; never write catalogue entries into the cloud implicitly.
+ if(mode==='demo'){addCatalogueModels();try{localStorage.setItem('luxoriax-os-v1',JSON.stringify(db))}catch{}}
+ const priorAlerts=alerts;alerts=()=>priorAlerts().filter(a=>!db.fleet.some(v=>!v.service&&a==='Service due soon: '+v.name));
  const noticeRows=()=>{
    const out=[];
    for(const b of db.bookings.filter(x=>active(x)))out.push({key:'booking:'+b.id+':'+b.driver+':'+b.start+':'+b.end+':'+b.status,title:'Chauffeur assignment · '+b.id,body:display('drivers',b.driver)+' · '+display('fleet',b.vehicle)+' · '+b.start+' to '+b.end,page:'bookings'});
@@ -91,7 +97,7 @@
  function ledgerPage(){const j=LXAccounting.journal(db),t=j.totals;return intro('Accounting ledger','Balanced operational journal from issued invoices, completed services, receipts and paid expenses. Not a statutory ledger.','<button class="btn" data-ledger-export>Export journal CSV</button>')+'<div class="cards">'+card('Receivables',money(t['Accounts receivable']||0),'Unpaid billed amounts')+card('Earned revenue',money(-(t['Service revenue']||0)),'Completed services')+card('Deferred revenue',money(-(t['Deferred service revenue']||0)),'Billed but not completed')+card('Operating contribution',money(-(t['Service revenue']||0)-(t['Operating expense']||0)),'Earned revenue less paid operating expenses')+'</div><section class="panel"><h2>Trial balance</h2><div class="tablewrap"><table><thead><tr><th>Account</th><th>Debit balance</th><th>Credit balance</th></tr></thead><tbody>'+Object.entries(t).map(([a,n])=>'<tr><td>'+e(a)+'</td><td class="money-val">'+money(Math.max(n,0))+'</td><td class="money-val">'+money(Math.max(-n,0))+'</td></tr>').join('')+'</tbody></table></div><p>Journal totals: '+(j.debit===j.credit?'Balanced':'Out of balance')+'</p></section><section class="panel"><h2>Reconciliation exceptions · '+j.issues.length+'</h2>'+j.issues.map(x=>'<p>'+e(x)+'</p>').join('')+'</section><section class="panel"><h2>Journal lines</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Account</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+j.entries.map(x=>'<tr><td>'+e(x.date||'Unverified')+'</td><td>'+e(x.reference)+'</td><td>'+e(x.account)+'</td><td class="money-val">'+money(x.debit)+'</td><td class="money-val">'+money(x.credit)+'</td></tr>').join('')+'</tbody></table></div></section>'}
  const prevRender=render;render=()=>{
    if(page==='ledger'||page==='notifications'){$('view').innerHTML=page==='ledger'?ledgerPage():noticePage();$('crumb').textContent='Workspace / '+title(page);navDraw();}
-   else{prevRender();if(page==='fleet')$('view').insertAdjacentHTML('afterbegin','<section class="panel"><div class="toolbar"><div><b>Official catalogue · '+officialFleet.length+' models</b><p class="hint">Catalogue rates are not live quotes. Verify registration and availability before dispatch.</p></div><button class="btn" data-import-fleet>Import official models</button></div></section>')}
+   else{prevRender();if(page==='finance')$('view').insertAdjacentHTML('afterbegin','<section class="panel"><div class="toolbar"><b>Accounting journal and reconciliation</b><button class="btn" data-go="ledger">Open ledger</button></div></section>');if(page==='fleet')$('view').insertAdjacentHTML('afterbegin','<section class="panel"><div class="toolbar"><div><b>Official catalogue · '+officialFleet.length+' models</b><p class="hint">Catalogue rates are not live quotes. Verify registration and availability before dispatch.</p></div><button class="btn" data-import-fleet>Import official models</button></div></section>')}
    const bell=document.querySelector('[data-lx="alerts"]');if(bell){const n=noticeRows().filter(x=>!readSet().has(x.key)).length;bell.innerHTML=icon('bell')+(n?'<span class="notice-count">'+n+'</span>':'');bell.setAttribute('aria-label',n+' unread notifications')}
  };
  document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
