@@ -15,6 +15,7 @@
  defs.fleet.fields.find(x=>x[0]==='rate')[1]='Internal hire rate (UGX)';
  defs.tasks.fields.push(['assignee','Assigned staff member','@staff']);
  defs.tasks.cols.push('assignee');
+ defs.drivers.fields.push(['email','Verified account email','email']);defs.drivers.cols.push('email');
  groups.find(x=>x[0]==='Finance & business documents')[2].splice(1,0,['ledger','wallet','Accounting ledger']);
  groups.find(x=>x[0]==='Enterprise operations')[2].push(['notifications','bell','Notifications']);
  const prevTitle=title; title=k=>({ledger:'Accounting ledger',notifications:'Notifications',schedule:'Bookings & dispatch'}[k]||prevTitle(k));
@@ -36,9 +37,11 @@
       if(db.expenses.some(x=>LXAccounting.normalizeReference(x.transactionId)===LXAccounting.normalizeReference(r.transactionId)))return 'Expense reference already recorded.';
    }
    if(k==='invoices'&&r.status!=='Draft')r.issueDate=r.issueDate||date(0);
+   if(k==='drivers'&&mode==='cloud'&&(!r.email||!/^\S+@\S+\.\S+$/.test(r.email)))return 'Enter the chauffeur account email.';
    if(k==='bookings'){
       const v=lookup('fleet',r.vehicle), d=lookup('drivers',r.driver), c=officialFleet.find(x=>x.slug===v?.catalogueSlug||x.name===v?.name);
       if(!v||!d)return 'Select a registered vehicle and chauffeur.';
+      if(mode==='cloud'&&active(r)&&!d.email)return 'Add the chauffeur account email before assigning the booking.';
       if(!Number.isSafeInteger(r.passengers)||r.passengers<1)return 'Enter a positive passenger count.';
       if(c&&r.passengers>c.passengers)return 'Passenger count exceeds advertised capacity ('+c.passengers+').';
       if(!r.pickup?.trim()||!r.destination?.trim())return 'Enter pickup and destination.';
@@ -47,21 +50,24 @@
       if(r.status==='Cancelled'&&db.invoices.some(i=>i.booking===r.id&&i.status!=='Draft'))return 'Issued invoice exists: finance must process a credit note before cancellation.';
       if(r.status==='Completed'){if(r.end>date(0))return 'Cannot complete a future service.';r.completedDate=r.completedDate||date(0)}
    }
+   if(k==='tasks'&&mode==='cloud'&&r.assignee&&!lookup('staff',r.assignee)?.email)return 'Add the staff account email before assigning the task.';
    if(k==='tasks'&&r.assignee&&lookup('staff',r.assignee)?.status!=='Active')return 'Select an active staff member.';
    if(k==='tasks'&&mode==='cloud'&&!r.assignee)return 'Select an active staff member for this assignment.';
    return prevValidate(k,r);
  };
  const prevOpen=openForm;
  openForm=(k,existing={},prefill={},after=null)=>{
+   if(k==='bookings'&&existing.status==='Completed'){alert('Completed booking is locked for accounting integrity.');return}
    if(['payments','expenses'].includes(k)&&existing.id){alert('Posted financial records are read-only.');return}
    const result=prevOpen(k,existing,prefill,after);
    if(!$('modal').open)return result;
    if(k==='payments'){const ref=$('form').elements.namedItem('transactionId');if(ref)ref.required=false;}
+   if(k==='drivers'&&mode==='demo')$('form').elements.namedItem('email').required=false;
    if(k==='tasks'){const a=$('form').elements.namedItem('assignee');if(a)a.required=mode==='cloud';}
    return result;
  };
  const prevActions=actions;
- actions=(k,r)=>{let a=prevActions(k,r);if(['payments','expenses'].includes(k))a=a.replace(btn('Edit','edit',r.id),'');return a};
+ actions=(k,r)=>{let a=prevActions(k,r);if(['payments','expenses'].includes(k)||(k==='bookings'&&r.status==='Completed'))a=a.replace(btn('Edit','edit',r.id),'');return a};
  function matchVehicle(v){return officialFleet.find(c=>c.slug===v.catalogueSlug||c.name.toLowerCase()===String(v.name||'').toLowerCase())}
  function addCatalogueModels(){
    for(const c of officialFleet){
