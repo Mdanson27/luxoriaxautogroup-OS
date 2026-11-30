@@ -1,0 +1,22 @@
+
+/* Departmental records and operational detail, stored through the same workspace persistence. */
+const extra={
+customers:{title:'Customer directory',desc:'Maintain individual and corporate customer profiles.',sing:'customer',prefix:'C',fields:[['name','Customer / company name'],['type','Customer type',['Individual','Corporate','Agency']],['contact','Email or phone'],['address','Address'],['notes','Relationship notes','textarea'],['status','Status',['Active','Inactive']]],cols:['name','type','contact','address','status']},
+staff:{title:'Staff directory',desc:'Internal staff profiles. These records do not grant application access.',sing:'staff member',prefix:'S',fields:[['name','Full name'],['email','Work email'],['department','Department',['Sales','Operations','Finance','Marketing','Management']],['position','Position'],['status','Status',['Active','On leave','Inactive']]],cols:['name','email','department','position','status']},
+partners:{title:'Suppliers & partners',desc:'Manage service providers, suppliers and business relationships.',sing:'partner',prefix:'SP',fields:[['name','Organization'],['category','Category',['Vehicle supplier','Maintenance','Insurance','Corporate partner','Other']],['contact','Contact details'],['status','Status',['Active','Inactive']],['notes','Notes','textarea']],cols:['name','category','contact','status']},
+compliance:{title:'Insurance & compliance',desc:'Track insurance, permits and expiry dates by vehicle.',sing:'compliance record',prefix:'CO',fields:[['vehicle','Vehicle','@fleet'],['name','Document / policy'],['reference','Policy or permit number'],['due','Expiry date','date'],['status','Status',['Valid','Renewal pending','Expired']],['notes','Notes','textarea']],cols:['vehicle','name','reference','due','status']}
+};
+Object.assign(defs,extra);
+const previousShape=shape;shape=function(d){d=previousShape(d);Object.keys(extra).forEach(k=>{if(!Array.isArray(d[k]))d[k]=[]});return d};db=shape(db);
+groups.find(x=>x[0]==='Customers & marketing')[2].unshift(['customers','people','Customer directory']);
+groups.find(x=>x[0]==='Fleet & service')[2].push(['compliance','file','Insurance & compliance']);
+let intelligence=groups.find(x=>x[0]==='Executive intelligence');intelligence[2]=[['reports','chart','Executive reports'],['activity','check','Activity history']];
+groups.splice(groups.indexOf(intelligence),0,['Enterprise operations','people',[['staff','people','Staff directory'],['tasks','check','Tasks & responsibilities'],['partners','file','Suppliers & partners']]]);
+const opsRender=render,opsTitle=title,opsActions=actions,opsValidate=validate,opsAlerts=alerts;
+title=k=>k==='activity'?'Activity history':opsTitle(k);
+alerts=function(){return [...opsAlerts(),...db.compliance.filter(x=>x.status!=='Expired'&&x.due<=date(30)).map(x=>'Compliance renewal: '+display('fleet',x.vehicle)+' · '+x.name)]};
+actions=function(k,r){let a=opsActions(k,r);if(k==='customers'&&r.status==='Active')a+=btn('New enquiry','customerlead',r.id);if(k==='leads'&&!db.customers.some(c=>c.contact.trim().toLowerCase()===r.contact.trim().toLowerCase()))a+=btn('Add customer','leadcustomer',r.id);return a};
+validate=function(k,r){if(k==='customers'&&db.customers.some(c=>c.id!==r.id&&c.name.trim().toLowerCase()===r.name.trim().toLowerCase()&&c.contact.trim().toLowerCase()===r.contact.trim().toLowerCase()))return 'This customer already exists.';return opsValidate(k,r)};
+let lastPage='';
+render=function(){if(page!==lastPage){let g=groups.find(x=>x[2].some(y=>y[0]===page));if(g){group=g[0];localStorage.setItem('lx-group',group)}lastPage=page}if(page==='activity'){$('view').innerHTML=intro('Activity history','Recent record changes in the current workspace. This is not an immutable security audit log.')+'<section class="panel"><h2>Recent changes</h2>'+db.activity.map(x=>'<div class="event"><b>'+e(x.message)+'</b><small>'+e(x.time)+'</small></div>').join('')+(db.activity.length?'':'<p>No activity recorded.</p>')+'</section>';$('crumb').textContent='Workspace / Activity history';navDraw();return}opsRender()};
+document.addEventListener('click',ev=>{let b=ev.target.closest('button');if(!b)return;if(b.dataset.act==='customerlead'){let r=lookup('customers',b.dataset.id);openForm('leads',{}, {name:r.name,contact:r.contact,status:'New',source:'Other',notes:'Customer reference '+r.id})}if(b.dataset.act==='leadcustomer'){let r=lookup('leads',b.dataset.id);openForm('customers',{}, {name:r.name,contact:r.contact,status:'Active',notes:'Created from enquiry '+r.id})}});
