@@ -1,0 +1,2 @@
+# Database QA
+Isolated Neon branch: phase5-accounting-qa. Successful booking, invoice, collection and expense; assignment delivery records for chauffeur and staff; duplicate provider reference, overpayment, financial record mutation and overlapping booking rejected. Completion recognized revenue and deactivated current assignment. Authentication and signed-in production Data API still need account-level verification. No real staff accounts are fabricated.
