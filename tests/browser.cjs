@@ -29,7 +29,7 @@ const assert=require('node:assert/strict');
  await page.locator('[name="method"]').selectOption('Mobile money');
  await page.locator('[name="transactionId"]').fill('TEST-REF-001');
  await page.locator('#form button[type="submit"]').click();
- await page.getByText('TEST-REF-001',{exact:true}).waitFor();
+ await page.locator('#view').getByText('TEST-REF-001',{exact:true}).waitFor();
  await page.locator('nav [data-go="ledger"]').click();
  await page.getByText('Journal totals: Balanced',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
