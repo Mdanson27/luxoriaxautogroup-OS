@@ -7,7 +7,7 @@ function documentModel(k,r){
  const title={quotes:'QUOTATION',bookings:'BOOKING CONFIRMATION',invoices:'INVOICE',payments:'PAYMENT RECEIPT',expenses:'EXPENSE VOUCHER'}[k];
  const fields=[], put=(label,value)=>{if(value!==undefined&&value!==null&&String(value).trim()!=='')fields.push([label,String(value)])};
  const snapshot=r.documentDetails;
- if(snapshot&&r.id!=='DRAFT'){fields.push(...snapshot.fields)}else{
+ if(snapshot&&r.id!=='DRAFT'){fields.push(...snapshot.fields.filter(x=>x[0]!=='Status'));put('Status',r.status||'Recorded')}else{
  put('Customer',customer?.name||lead?.name||b?.customer);put('Customer contact',customer?.contact||lead?.contact);put('Service',trip?.service);put('Service start',trip?.start);put('Service end',trip?.end);put('Pickup location',trip?.pickup);put('Destination',trip?.destination);put('Passengers',trip?.passengers);put('Quotation reference',k!=='quotes'?q?.id:'');put('Booking reference',k!=='bookings'?b?.id:'');
  if(trip){const all=[{vehicle:trip.vehicle,driver:trip.driver,amount:LXMulti.allocation(trip,trip.vehicle)},...LXMulti.extras(trip)];for(const [i,a] of all.entries()){if(!a.vehicle)continue;const v=lookup('fleet',a.vehicle);put('Vehicle '+(i+1),(v?.name||a.vehicle)+(v?.plate?' · '+v.plate:''));if(k!=='quotes'&&a.driver)put('Chauffeur '+(i+1),display('drivers',a.driver));if(all.length>1&&k!=='payments'&&k!=='expenses')put('Allocated value '+(i+1),money(a.amount));}}
  if(k==='quotes')put('Customer enquiry',r.lead);if(k==='invoices'){put('Issue date',r.issueDate);put('Due date',r.due)}

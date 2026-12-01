@@ -19,8 +19,9 @@ jobs:
       - run: node tests/reports6.cjs
       - run: node tests/multi.cjs
       - run: python -m py_compile tools/fetch-fleet.py
-      - run: npm install --no-save playwright
+      - run: npm install --no-save playwright jspdf@2.5.2
       - run: npx playwright install --with-deps chromium
+      - run: python -m pip install pypdf
       - run: |
           python -m http.server 8765 &
           node tests/browser.cjs
