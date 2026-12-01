@@ -41,7 +41,7 @@ const LXReports=(()=>{
  case 'payroll':return output(['Voucher','Employee','Period','Gross','Deductions','Net paid','Date'],payroll.map(x=>[x.id,name(staff,x.employee),x.payPeriod||'',x.grossPay??'',x.deductions??'',x.amount,x.date]),'Manual net-payment register; statutory payroll and remittance not calculated.');
  case 'employeeCost':return output(['Employee','Payments','Net paid UGX'],grouped(payroll,x=>name(staff,x.employee)));
  case 'payrollDeductions':return output(['Employee','Period','Recorded deductions UGX'],payroll.map(x=>[name(staff,x.employee),x.payPeriod,n(x.deductions)]),'Recorded deductions only; not tax liabilities or proof of remittance.');
- case 'customers':return output(['Customer','Bookings','Booking value UGX'],grouped(booked,b=>name(list(d,'customers'),b.customerId)||b.customer).map(r=>r));
+ case 'customers':return output(['Customer','Bookings','Booking value UGX'],grouped(booked,b=>b.customerId?name(list(d,'customers'),b.customerId):b.customer||'Unallocated').map(r=>r));
  case 'pipeline':return output(['Stage','Current enquiries'],Object.entries(by(leads,x=>x.status)).map(([k,a])=>[k,a.length]),'Current snapshot, not a dated historical funnel.');
  case 'campaign':return output(['Campaign','Channel','Budget','Period paid spend','Linked enquiries'],campaigns.map(c=>[c.name,c.channel,c.budget,sum(exp.filter(x=>x.campaign===c.id)),leads.filter(l=>l.campaign===c.id).length]),'Budget and lead counts are current; spend is date-filtered.');
  case 'channel':return output(['Source','Enquiries','Won','Conversion %'],Object.entries(by(leads,x=>x.source)).map(([k,a])=>[k,a.length,a.filter(x=>x.status==='Won').length,Math.round(100*a.filter(x=>x.status==='Won').length/a.length)]),'Current snapshot.');
