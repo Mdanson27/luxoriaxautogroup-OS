@@ -43,7 +43,7 @@
       if(!v||!d)return 'Select a registered vehicle and chauffeur.';
       if(mode==='cloud'&&active(r)&&!d.email)return 'Add the chauffeur account email before assigning the booking.';
       if(!Number.isSafeInteger(r.passengers)||r.passengers<1)return 'Enter a positive passenger count.';
-      if(c&&r.passengers>c.passengers)return 'Passenger count exceeds advertised capacity ('+c.passengers+').';
+      if(c&&!LXMulti.extras(r).length&&r.passengers>c.passengers)return 'Passenger count exceeds advertised capacity ('+c.passengers+').';
       if(!r.pickup?.trim()||!r.destination?.trim())return 'Enter pickup and destination.';
       const old=editing?.existing;
       if(old?.status==='Completed'&&r.status!=='Completed')return 'Completed bookings cannot be reopened without finance review.';
@@ -92,7 +92,7 @@
  const priorAlerts=alerts;alerts=()=>priorAlerts().filter(a=>!db.fleet.some(v=>!v.service&&a==='Service due soon: '+v.name));
  const noticeRows=()=>{
    const out=[];
-   for(const b of db.bookings.filter(x=>active(x)))out.push({key:'booking:'+b.id+':'+b.driver+':'+b.start+':'+b.end+':'+b.status,title:'Chauffeur assignment · '+b.id,body:display('drivers',b.driver)+' · '+display('fleet',b.vehicle)+' · '+b.start+' to '+b.end,page:'bookings'});
+   for(const b of db.bookings.filter(x=>active(x)))out.push({key:'booking:'+b.id+':'+b.driver+':'+b.start+':'+b.end+':'+b.status,title:'Chauffeur assignment · '+b.id,body:LXMulti.drivers(b).map(x=>display('drivers',x)).join(', ')+' · '+LXMulti.vehicles(b).map(x=>display('fleet',x)).join(', ')+' · '+b.start+' to '+b.end,page:'bookings'});
    for(const t of db.tasks.filter(x=>x.status!=='Completed'))out.push({key:'task:'+t.id+':'+t.assignee+':'+t.due+':'+t.status,title:'Task assignment · '+t.name,body:(t.assignee?display('staff',t.assignee):t.owner)+' · due '+t.due,page:'tasks'});
    for(const a of alerts())out.push({key:'alert:'+a,title:a,body:'Requires attention',page:'overview'});
    return out;
