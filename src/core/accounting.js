@@ -16,7 +16,7 @@ const LXAccounting = (() => {
       post(i.id,i.issueDate||'', 'Invoice issued','Accounts receivable','Deferred service revenue',i.amount);
       if(!i.issueDate)issues.push('Historical invoice has no issue date: '+i.id);
       if(b?.status==='Completed'){
-        post(i.id+' / earned',b.completedDate||'', 'Service completed','Deferred service revenue','Service revenue',i.amount);
+        post(i.id,[i.issueDate,b.completedDate].filter(Boolean).sort().pop()||'', 'Service completed','Deferred service revenue','Service revenue',i.amount);
         if(!b.completedDate)issues.push('Historical completion date missing: '+b.id);
       }
       if(b?.status==='Cancelled')issues.push('Cancelled invoiced service requires credit-note review: '+i.id);
@@ -27,7 +27,7 @@ const LXAccounting = (() => {
       const ref=normalizeReference(p.transactionId);
       if(p.method!=='Cash'&&!ref)issues.push('Historical payment reference missing: '+p.id);
       if(ref){if(refs.has(ref))issues.push('Duplicate payment reference: '+p.id);refs.add(ref)}
-      post(p.id,p.date,'Receipt '+(p.transactionId||''),accountFor(p.method),'Accounts receivable',p.amount);
+      post(p.id,p.date,'Receipt for '+p.invoice+(p.transactionId?' · '+p.transactionId:''),accountFor(p.method),'Accounts receivable',p.amount);
     }
     for(const x of d.expenses||[]){
       post(x.id,x.date,'Paid expense: '+x.category,'Operating expense',accountFor(x.method),x.amount);
