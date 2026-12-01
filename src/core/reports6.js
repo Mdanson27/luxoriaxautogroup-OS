@@ -19,7 +19,7 @@ const LXReports=(()=>{
  case 'trial':return output(['Account','Debit movements','Credit movements','Net debit'],balanceRows(cumulative),'Cumulative dated journal activity through end date; no opening balances.');
  case 'position':return output(['Account','Debit movements','Credit movements','Net debit'],balanceRows(cumulative).filter(r=>!['Service revenue','Operating expense'].includes(r[0])),'Partial position only. Opening capital, assets, liabilities and tax balances not configured.');
  case 'cash':return output(['Item','UGX'],[['Collections',sum(pay)],['Paid expenses',sum(exp)],['Net operating cash movement',sum(pay)-sum(exp)]],'Excludes financing, investment and opening balances.');
- case 'journal':return output(['Date','Document reference','Account','Debit','Credit'],lines.map(x=>[x.date,x.reference,x.account,x.debit,x.credit]));
+ case 'journal':return output(['Date','Document reference','Description','Account','Debit','Credit'],lines.map(x=>[x.date,x.reference,x.description,x.account,x.debit,x.credit]));
  case 'receivables':return output(['Invoice','Customer','Due','Outstanding UGX','Age bucket'],receivable,'As of end date; invoices without issue dates excluded.');
  case 'invoices':return output(['Invoice','Booking','Issue date','Due date','UGX'],inv.map(x=>[x.id,x.booking,x.issueDate,x.due,x.amount]));
  case 'receipts':return output(['Receipt','Invoice','Date','Method','Transaction ID','UGX'],pay.map(x=>[x.id,x.invoice,x.date,x.method,x.transactionId||'',x.amount]));

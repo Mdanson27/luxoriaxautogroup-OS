@@ -14,6 +14,8 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(new.data->'fleet','[]'::jsonb)) x WHERE x->>'id'=r->>'vehicle') OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(new.data->'leads','[]'::jsonb)) x WHERE x->>'id'=r->>'lead') THEN RAISE EXCEPTION 'Quotation requires customer enquiry and vehicle'; END IF;
  END LOOP;
  FOR b IN SELECT value FROM jsonb_array_elements(coalesce(new.data->'bookings','[]'::jsonb)) LOOP
+ SELECT x INTO p FROM jsonb_array_elements(coalesce(old_data->'bookings','[]'::jsonb)) x WHERE x->>'id'=b->>'id';
+ IF p IS NOT NULL AND EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(old_data->'invoices','[]'::jsonb)) x WHERE x->>'booking'=b->>'id' AND x->>'status'='Issued') AND (p->>'vehicle' IS DISTINCT FROM b->>'vehicle' OR (p->>'amount')::numeric IS DISTINCT FROM (b->>'amount')::numeric) THEN RAISE EXCEPTION 'Invoiced booking vehicle or value is locked'; END IF;
  IF coalesce(b->>'quote','')<>'' THEN
  SELECT x INTO q FROM jsonb_array_elements(coalesce(new.data->'quotes','[]'::jsonb)) x WHERE x->>'id'=b->>'quote';
  IF q IS NULL OR q->>'status' NOT IN ('Accepted','Converted') OR q->>'vehicle' IS DISTINCT FROM b->>'vehicle' OR (q->>'amount')::numeric IS DISTINCT FROM (b->>'amount')::numeric OR q->>'start' IS DISTINCT FROM b->>'start' OR q->>'end' IS DISTINCT FROM b->>'end' THEN RAISE EXCEPTION 'Booking does not match accepted quotation'; END IF;
